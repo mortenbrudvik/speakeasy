@@ -1,0 +1,3 @@
+# IPA fixes: <what the voice says> <what is wanted>, after the text is turned into phonemes. For
+# stress and sounds that a respelling in spoken.txt cannot fix. Find what the voice says with
+# speak.py <text-file> --show-phonemes. Your own: %LOCALAPPDATA%\speakeasy\lexicon.txt.

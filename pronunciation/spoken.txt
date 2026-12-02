@@ -1,0 +1,37 @@
+# Spoken forms: how a word is written => how it should be said. Applied before the voice sees the
+# text, as whole words, case-sensitive; the longest match wins. Every entry here was checked inside
+# a sentence (start, middle and end of a clause) with speak.py --show-phonemes: the voice says it
+# wrong without it.
+# Your own: %LOCALAPPDATA%\speakeasy\spoken.txt (wins over this file). A persona can add its own.
+
+# Abbreviations that look like a word: the voice reads them as one ("kly", "fak") at the end of a
+# clause. Hyphenated letters come out right everywhere; write the letter A as "eh" (a lone A is
+# read as the article "uh"). Abbreviations that cannot be read as a word (API, PDF, SSO) are fine.
+AWS => eh-W-S
+CLI => C-L-I
+EOD => E-O-D
+ERP => E-R-P
+ETA => E-T-eh
+FAQ => F-eh-Q
+IDE => I-D-E
+POC => P-O-C
+QA => Q-eh
+ROI => R-O-I
+UAT => U-eh-T
+UX => U-X
+WIP => W-I-P
+SaaS => sass
+
+# Symbols and dots
+C# => C sharp
+.NET => dot net
+Node.js => Node J S
+CI/CD => C-I C-D
+e.g. => for example
+i.e. => that is
+vs. => versus
+24/7 => twenty-four seven
+
+# Names the voice gets wrong
+PostgreSQL => Postgres Q L
+kubectl => cube control

@@ -57,8 +57,19 @@ if (-not (Test-Path $lexicon)) {
 # təmˈeɪɾoʊ təmˈɑːtoʊ
 '@
 }
+$spoken = Join-Path $home_ 'spoken.txt'
+if (-not (Test-Path $spoken)) {
+    Set-Content -Encoding utf8 $spoken @'
+# Your spoken forms: how a word is written => how it should be said. They win over the shipped
+# list and a persona's. Whole words, case-sensitive. Check with: speak.py <text-file> --show-phonemes
+# Letters said one by one take hyphens, with "eh" for the letter A.
+# Qure => cure
+# QA => Q-eh
+'@
+}
+New-Item -ItemType Directory -Force (Join-Path $home_ 'personas') | Out-Null
 
-Write-Host "  OK    speakeasy voice: $home_"
+Write-Host "  OK    speakeasy voice: $home_ (your own personas go in personas\)"
 if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) {
     Write-Host '  NOTE  ffmpeg is not on PATH; install it for the MP3 (winget install Gyan.FFmpeg)'
 }

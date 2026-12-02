@@ -1,11 +1,16 @@
 """Turn a text file into a voice message (MP3) with Kokoro, offline, on the CPU.
 
-    python -I speak.py <text-file> <out.mp3> [--style plain|gangster] [--voice V] [--speed S]
-                       [--lexicon FILE] [--show-phonemes]
+    python -I speak.py <text-file> <out.mp3> [--persona NAME] [--voice V] [--speed S] [--play]
+    python -I speak.py <text-file> --estimate [--persona NAME]
+    python -I speak.py <text-file> --show-phonemes [--persona NAME]
+    python -I speak.py --preview NAME          a short sample of a persona, played
+    python -I speak.py --list                  the personas
 
 Each non-empty line of the text file is spoken as one paragraph, with a short pause after it.
-The model lives in %LOCALAPPDATA%\\speakeasy (scripts/setup.ps1 puts it there); ffmpeg must be on
-PATH for the MP3 and the style's sound filter.
+Before the voice sees the text, spoken forms are applied (pronunciation/spoken.txt, the persona's,
+then %LOCALAPPDATA%\\speakeasy\\spoken.txt); after it is turned into phonemes, IPA fixes
+(pronunciation/ipa.txt, then %LOCALAPPDATA%\\speakeasy\\lexicon.txt). Every message is brought to the
+same loudness. The model lives in %LOCALAPPDATA%\\speakeasy (scripts/setup.ps1); ffmpeg must be on PATH.
 """
 import argparse
 import os
@@ -15,94 +20,116 @@ import subprocess
 import sys
 import tempfile
 
-import numpy as np
-import soundfile as sf
-from kokoro_onnx import Kokoro
-from kokoro_onnx.tokenizer import Tokenizer
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))  # -I leaves the script's folder out
+import speakeasy_text as st  # noqa: E402
 
-HOME = pathlib.Path(os.environ.get('LOCALAPPDATA', pathlib.Path.home())) / 'speakeasy'
-
-# A style is a voice, a speed and an ffmpeg sound filter applied after Kokoro.
-STYLES = {
-    'plain': {'voice': 'af_heart', 'speed': 1.0, 'filter': None},
-    # A 1930s movie mobster on a telephone line: a bit lower, a bit faster, narrow band.
-    'gangster': {
-        'voice': 'am_onyx',
-        'speed': 1.0,
-        'filter': 'asetrate=24000*0.94,aresample=24000,atempo=1.04,highpass=f=250,'
-                  'lowpass=f=3800,acompressor=threshold=-18dB:ratio=3,volume=1.6',
-    },
-}
 PAUSE_SECONDS = 0.35
+LOUDNESS = 'loudnorm=I=-16:TP=-1.5:LRA=11'  # the same loudness for every persona
 
 
-def read_lexicon(path):
-    """Lines of `<what Kokoro says> <what is wanted>`, both in IPA; `#` starts a comment."""
-    pairs = []
-    if path and path.exists():
-        for line in path.read_text(encoding='utf-8').splitlines():
-            line = line.split('#', 1)[0].strip()
-            if line:
-                said, wanted = line.split()
-                pairs.append((said, wanted))
-    return pairs
-
-
-def main():
-    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument('text_file', type=pathlib.Path)
-    p.add_argument('out', type=pathlib.Path)
-    p.add_argument('--style', choices=STYLES, default='plain')
-    p.add_argument('--voice', help='a Kokoro voice, e.g. af_heart, am_onyx, bm_george (overrides the style)')
-    p.add_argument('--speed', type=float, help='0.5 to 2.0 (overrides the style)')
-    p.add_argument('--lexicon', type=pathlib.Path, default=HOME / 'lexicon.txt')
-    p.add_argument('--models', type=pathlib.Path, default=HOME / 'models')
-    p.add_argument('--show-phonemes', action='store_true', help='print what Kokoro will say, and stop')
-    a = p.parse_args()
-
-    style = STYLES[a.style]
-    voice = a.voice or style['voice']
-    speed = a.speed or style['speed']
-    lang = 'en-gb' if voice.startswith('b') else 'en-us'
-    lexicon = read_lexicon(a.lexicon)
-    paragraphs = [line.strip() for line in a.text_file.read_text(encoding='utf-8').splitlines() if line.strip()]
-    if not paragraphs:
-        sys.exit(f'{a.text_file} has no text')
-
+def phonemize(paragraphs, lang, ipa):
+    from kokoro_onnx.tokenizer import Tokenizer
     tokenizer = Tokenizer()
-    phonemes = []
+    out = []
     for text in paragraphs:
         ph = tokenizer.phonemize(text, lang)
-        for said, wanted in lexicon:
+        for said, wanted in ipa:
             ph = ph.replace(said, wanted)
-        phonemes.append(ph)
-    if a.show_phonemes:
-        sys.stdout.reconfigure(encoding='utf-8')  # IPA does not fit a Windows code page
-        for text, ph in zip(paragraphs, phonemes):
-            print(f'{text}\n  {ph}\n')
-        return
+        out.append(ph)
+    return out
 
+
+def render(phonemes, voice, speed, persona, models, out):
+    import numpy as np
+    import soundfile as sf
+    from kokoro_onnx import Kokoro
     if not shutil.which('ffmpeg'):
         sys.exit('ffmpeg is not on PATH (winget install Gyan.FFmpeg)')
-    kokoro = Kokoro(str(a.models / 'kokoro-v1.0.onnx'), str(a.models / 'voices-v1.0.bin'))
+    kokoro = Kokoro(str(models / 'kokoro-v1.0.onnx'), str(models / 'voices-v1.0.bin'))
     parts, rate = [], 24000
     for ph in phonemes:
         samples, rate = kokoro.create(ph, voice=voice, speed=speed, is_phonemes=True)
         parts += [samples, np.zeros(int(rate * PAUSE_SECONDS), dtype=samples.dtype)]
 
-    a.out.parent.mkdir(parents=True, exist_ok=True)
+    out.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp:
         wav = pathlib.Path(tmp) / 'speech.wav'
         sf.write(wav, np.concatenate(parts), rate)
-        cmd = ['ffmpeg', '-y', '-loglevel', 'error', '-i', str(wav)]
-        if style['filter']:
-            cmd += ['-af', style['filter']]
-        cmd += ['-c:a', 'libmp3lame', '-q:a', '3', str(a.out)]
-        subprocess.run(cmd, check=True)
+        chain = ','.join(f for f in [persona['filter']] if f) or 'anull'
+        if persona['noise']:
+            graph = (f'[0:a]{chain}[v];anoisesrc=color=pink:amplitude={persona["noise"]}:sample_rate={rate}[n];'
+                     f'[v][n]amix=inputs=2:duration=first:normalize=0,{LOUDNESS}[out]')
+        else:
+            graph = f'[0:a]{chain},{LOUDNESS}[out]'
+        subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', str(wav), '-filter_complex', graph,
+                        '-map', '[out]', '-ar', str(rate), '-c:a', 'libmp3lame', '-q:a', '3', str(out)],
+                       check=True)
     probe = subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0',
-                            str(a.out)], capture_output=True, text=True)
-    seconds = float(probe.stdout.strip() or 0)
-    print(f'{a.out} ({seconds:.1f} s, voice {voice}, style {a.style})')
+                            str(out)], capture_output=True, text=True)
+    return float(probe.stdout.strip() or 0)
+
+
+def main():
+    sys.stdout.reconfigure(encoding='utf-8')  # IPA and persona text do not fit a Windows code page
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument('text_file', type=pathlib.Path, nargs='?')
+    p.add_argument('out', type=pathlib.Path, nargs='?')
+    p.add_argument('--persona', default='plain')
+    p.add_argument('--voice', help='a Kokoro voice, e.g. af_heart, am_onyx, bm_george (overrides the persona)')
+    p.add_argument('--speed', type=float, help='0.5 to 2.0 (overrides the persona)')
+    p.add_argument('--play', action='store_true', help='open the MP3 in the default player when it is made')
+    p.add_argument('--estimate', action='store_true', help='print the rough length, and stop')
+    p.add_argument('--show-phonemes', action='store_true', help='print what the voice will say, and stop')
+    p.add_argument('--preview', metavar='NAME', help="speak and play the persona's sample line")
+    p.add_argument('--list', action='store_true', help='list the personas')
+    p.add_argument('--spoken', type=pathlib.Path, help='your spoken forms (default %%LOCALAPPDATA%%\\speakeasy\\spoken.txt)')
+    p.add_argument('--lexicon', type=pathlib.Path, help='your IPA fixes (default %%LOCALAPPDATA%%\\speakeasy\\lexicon.txt)')
+    p.add_argument('--models', type=pathlib.Path, default=st.HOME / 'models')
+    a = p.parse_args()
+
+    personas = st.load_personas()
+    if a.list:
+        for name, pe in personas.items():
+            print(f'{name:18} {pe.get("description", "")}  [{pe["voice"]}, speed {pe["speed"]}]')
+        return
+    name = a.preview or a.persona
+    if name not in personas:
+        sys.exit(f'no persona {name!r}; there are: {", ".join(personas)}')
+    persona = personas[name]
+    voice = a.voice or persona['voice']
+    speed = a.speed or persona['speed']
+    lang = 'en-gb' if voice.startswith('b') else 'en-us'
+
+    if a.preview:
+        paragraphs = [persona.get('sample') or 'This is a sample of this voice.']
+        out = st.HOME / 'previews' / f'{name}.mp3'
+        a.play = True
+    else:
+        if not a.text_file:
+            p.error('a text file is needed (or --preview / --list)')
+        paragraphs = [l.strip() for l in a.text_file.read_text(encoding='utf-8').splitlines() if l.strip()]
+        if not paragraphs:
+            sys.exit(f'{a.text_file} has no text')
+        if a.estimate:
+            words = sum(len(x.split()) for x in paragraphs)
+            print(f'about {st.estimate_seconds(paragraphs, speed):.0f} s ({words} words, persona {name})')
+            return
+        out = a.out
+        if not out and not a.show_phonemes:
+            p.error('an output .mp3 is needed')
+
+    spoken = st.load_spoken(persona, a.spoken)
+    said = [st.to_spoken(x, spoken) for x in paragraphs]
+    phonemes = phonemize(said, lang, st.load_ipa(persona, a.lexicon))
+    if a.show_phonemes:
+        for text, s, ph in zip(paragraphs, said, phonemes):
+            print(text + (f'\n  said as: {s}' if s != text else '') + f'\n  {ph}\n')
+        return
+
+    seconds = render(phonemes, voice, speed, persona, a.models, out)
+    print(f'{out} ({seconds:.1f} s, persona {name}, voice {voice})')
+    if a.play:
+        os.startfile(out)
 
 
 if __name__ == '__main__':
