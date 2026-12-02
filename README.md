@@ -63,7 +63,7 @@ Each line of `message.txt` is spoken as a paragraph. `--voice` (e.g. `af_heart`,
 
 Before the voice sees the text, numbers and symbols are made speakable (2.7.0, v2.7, #8246, 9:30,
 $9) and spoken forms are applied: `pronunciation/spoken.txt` (CLI, FAQ, QA, C#, .NET, e.g., ...),
-then the persona's, then yours. Short abbreviations that look like a word are spelled out with
+then the persona's, the project's, then yours. Short abbreviations that look like a word are spelled out with
 hyphens, because the voice reads "CLI" at the end of a sentence as "kly".
 
 A word it says wrong: run with `--show-phonemes` to see the text as said and its IPA. Then either
@@ -71,6 +71,11 @@ A word it says wrong: run with `--show-phonemes` to see the text as said and its
 - add `written => said` to `%LOCALAPPDATA%\speakeasy\spoken.txt` (e.g.
   `Qure => cure`; letters one by one with hyphens and `eh` for A: `QA => Q-eh`), or
 - add `<what it says> <what you want>` in IPA to `%LOCALAPPDATA%\speakeasy\lexicon.txt`.
+
+Words that belong to a project, such as its product name, go in a `.speakeasy` folder in the
+project, checked in: `.speakeasy/spoken.txt` and `.speakeasy/lexicon.txt`, in the same formats.
+speak.py uses the nearest `.speakeasy` folder from the current folder up (or `--project DIR`);
+your own files still win over it.
 
 ## Tests
 

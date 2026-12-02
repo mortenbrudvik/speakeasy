@@ -1,6 +1,7 @@
 """python -m unittest discover tests (any Python 3.10+; no Kokoro needed)."""
 import pathlib
 import sys
+import tempfile
 import unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / 'scripts'))
@@ -56,6 +57,23 @@ class SpokenForms(unittest.TestCase):
         persona = {'spoken': {'SaaS': 'persona'}}
         spoken = st.load_spoken(persona, user_file=pathlib.Path('does-not-exist'))
         self.assertEqual(spoken['SaaS'], 'persona')
+
+    def test_project_layer(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            (root / '.speakeasy').mkdir()
+            (root / '.speakeasy' / 'spoken.txt').write_text('SaaS => project\nAcme => ack-me\n', encoding='utf-8')
+            (root / '.speakeasy' / 'lexicon.txt').write_text('ˈæk ˈæk\n', encoding='utf-8')
+            (root / 'a' / 'b').mkdir(parents=True)
+            project = st.find_project(root / 'a' / 'b')
+            self.assertEqual(project, (root / '.speakeasy').resolve())
+            user = root / 'user.txt'
+            user.write_text('Acme => user\n', encoding='utf-8')
+            spoken = st.load_spoken({'spoken': {'SaaS': 'persona'}}, user_file=user, project=project)
+            self.assertEqual(spoken['SaaS'], 'project')   # project over persona
+            self.assertEqual(spoken['Acme'], 'user')      # user over project
+            ipa = st.load_ipa(None, user_file=root / 'none', project=project)
+            self.assertEqual(ipa[0], ('ˈæk', 'ˈæk'))
 
     def test_bad_line(self):
         with self.assertRaises(ValueError):

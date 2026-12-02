@@ -66,11 +66,23 @@ def read_file(path):
     return path.read_text(encoding='utf-8') if path and path.exists() else ''
 
 
-def load_spoken(persona=None, user_file=None):
-    """Shipped list, then the persona's, then the user's: a later one wins for the same word."""
+def find_project(start=None):
+    """The nearest `.speakeasy` folder from the current folder up: a project's own pronunciations
+    (its product and people's names), checked in with the project."""
+    here = pathlib.Path(start or pathlib.Path.cwd()).resolve()
+    for folder in [here, *here.parents]:
+        if (folder / '.speakeasy').is_dir():
+            return folder / '.speakeasy'
+    return None
+
+
+def load_spoken(persona=None, user_file=None, project=None):
+    """Shipped list, then the persona's, the project's, the user's: a later one wins for the same word."""
     spoken = parse_spoken(read_file(REPO / 'pronunciation' / 'spoken.txt'))
     if persona:
         spoken.update(persona['spoken'])
+    if project:
+        spoken.update(parse_spoken(read_file(project / 'spoken.txt')))
     spoken.update(parse_spoken(read_file(user_file if user_file else HOME / 'spoken.txt')))
     return spoken
 
@@ -117,9 +129,11 @@ def parse_ipa(text):
     return pairs
 
 
-def load_ipa(persona=None, user_file=None):
-    """The user's fixes first, so they win over the persona's and the shipped ones."""
+def load_ipa(persona=None, user_file=None, project=None):
+    """The user's fixes first, then the project's, the persona's and the shipped ones: the first
+    to match wins."""
     return (parse_ipa(read_file(user_file if user_file else HOME / 'lexicon.txt'))
+            + (parse_ipa(read_file(project / 'lexicon.txt')) if project else [])
             + (persona['ipa'] if persona else [])
             + parse_ipa(read_file(REPO / 'pronunciation' / 'ipa.txt')))
 

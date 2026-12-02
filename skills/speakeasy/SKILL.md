@@ -57,6 +57,11 @@ the user first). It also needs `ffmpeg` on PATH.
   - an IPA fix, the exact one: a line `<what it says> <what is wanted>` in
     `%LOCALAPPDATA%\speakeasy\lexicon.txt`.
 
+  A word that belongs to a project (its product, its people) goes in the project's own
+  `.speakeasy/spoken.txt` or `.speakeasy/lexicon.txt` instead, checked in, so everyone working
+  there gets it. speak.py uses the nearest `.speakeasy` folder from the current folder up; the
+  user's files still win over it.
+
   Check the word at the start, middle and end of a sentence: the voice reads short words
   differently at the end of a clause.
 

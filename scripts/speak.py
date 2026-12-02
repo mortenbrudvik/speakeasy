@@ -8,8 +8,9 @@
 
 Each non-empty line of the text file is spoken as one paragraph, with a short pause after it.
 Before the voice sees the text, spoken forms are applied (pronunciation/spoken.txt, the persona's,
-then %LOCALAPPDATA%\\speakeasy\\spoken.txt); after it is turned into phonemes, IPA fixes
-(pronunciation/ipa.txt, then %LOCALAPPDATA%\\speakeasy\\lexicon.txt). Every message is brought to the
+the project's .speakeasy/spoken.txt, then %LOCALAPPDATA%\\speakeasy\\spoken.txt); after it is
+turned into phonemes, IPA fixes (the same layers, lexicon.txt). The project's .speakeasy folder is
+the nearest one from the current folder up. Every message is brought to the
 same loudness. The model lives in %LOCALAPPDATA%\\speakeasy (scripts/setup.ps1); ffmpeg must be on PATH.
 """
 import argparse
@@ -84,6 +85,8 @@ def main():
     p.add_argument('--list', action='store_true', help='list the personas')
     p.add_argument('--spoken', type=pathlib.Path, help='your spoken forms (default %%LOCALAPPDATA%%\\speakeasy\\spoken.txt)')
     p.add_argument('--lexicon', type=pathlib.Path, help='your IPA fixes (default %%LOCALAPPDATA%%\\speakeasy\\lexicon.txt)')
+    p.add_argument('--project', type=pathlib.Path,
+                   help="a project's .speakeasy folder (default: the nearest one from here up)")
     p.add_argument('--models', type=pathlib.Path, default=st.HOME / 'models')
     a = p.parse_args()
 
@@ -114,9 +117,12 @@ def main():
         if not out and not (a.show_phonemes or a.estimate):
             p.error('an output .mp3 is needed')
 
-    spoken = st.load_spoken(persona, a.spoken)
+    project = a.project or st.find_project()
+    spoken = st.load_spoken(persona, a.spoken, project)
     said = [st.to_spoken(x, spoken) for x in paragraphs]
-    phonemes = phonemize(said, lang, st.load_ipa(persona, a.lexicon))
+    phonemes = phonemize(said, lang, st.load_ipa(persona, a.lexicon, project))
+    if project and a.show_phonemes:
+        print(f'(project pronunciations: {project})\n')
     if a.estimate:
         words = sum(len(x.split()) for x in paragraphs)
         print(f'about {st.estimate_seconds(phonemes, voice, speed):.0f} s ({words} words, persona {name})')
