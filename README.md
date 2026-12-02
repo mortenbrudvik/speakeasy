@@ -42,7 +42,7 @@ Claude runs this for you the first time if it's missing.
 
 Requirements: Windows, Python 3.10 to 3.13 (what kokoro-onnx supports), `ffmpeg` on PATH
 (`winget install Gyan.FFmpeg`). Sending in Teams also needs the
-[windows-app-manager](https://github.com/mortenbrudvik/WindowsAppManagerMcp) plugin and the Teams
+[Helmsman](https://github.com/mortenbrudvik/Helmsman) plugin and the Teams
 desktop app.
 
 ## Use it without Claude

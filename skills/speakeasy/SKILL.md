@@ -73,7 +73,7 @@ and a new listen.
 
 ## 6. Send it in Teams (only on the user's go-ahead)
 
-Use the windows-app-manager plugin's tools (load its `using-windows-app-manager` skill). Teams'
+Use the Helmsman plugin's tools (load its `using-helmsman` skill). Teams'
 labels follow its language, so find controls by role and position, not only by English names.
 
 1. Find the Teams window (process `ms-teams`). If the session is locked (`SessionLocked`), stop and
