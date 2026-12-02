@@ -23,7 +23,7 @@ import tempfile
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))  # -I leaves the script's folder out
 import speakeasy_text as st  # noqa: E402
 
-PAUSE_SECONDS = 0.35
+PAUSE_SECONDS = st.PAUSE_SECONDS
 LOUDNESS = 'loudnorm=I=-16:TP=-1.5:LRA=11'  # the same loudness for every persona
 
 
@@ -110,17 +110,17 @@ def main():
         paragraphs = [l.strip() for l in a.text_file.read_text(encoding='utf-8').splitlines() if l.strip()]
         if not paragraphs:
             sys.exit(f'{a.text_file} has no text')
-        if a.estimate:
-            words = sum(len(x.split()) for x in paragraphs)
-            print(f'about {st.estimate_seconds(paragraphs, speed):.0f} s ({words} words, persona {name})')
-            return
         out = a.out
-        if not out and not a.show_phonemes:
+        if not out and not (a.show_phonemes or a.estimate):
             p.error('an output .mp3 is needed')
 
     spoken = st.load_spoken(persona, a.spoken)
     said = [st.to_spoken(x, spoken) for x in paragraphs]
     phonemes = phonemize(said, lang, st.load_ipa(persona, a.lexicon))
+    if a.estimate:
+        words = sum(len(x.split()) for x in paragraphs)
+        print(f'about {st.estimate_seconds(phonemes, voice, speed):.0f} s ({words} words, persona {name})')
+        return
     if a.show_phonemes:
         for text, s, ph in zip(paragraphs, said, phonemes):
             print(text + (f'\n  said as: {s}' if s != text else '') + f'\n  {ph}\n')

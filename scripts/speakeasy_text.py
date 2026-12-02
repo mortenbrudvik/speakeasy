@@ -6,7 +6,6 @@ import re
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 HOME = pathlib.Path(os.environ.get('LOCALAPPDATA', pathlib.Path.home())) / 'speakeasy'
-WORDS_PER_SECOND = 2.6  # measured on the starter personas at speed 1.0, pauses included
 
 
 # --- Personas ------------------------------------------------------------------------------------
@@ -125,6 +124,23 @@ def load_ipa(persona=None, user_file=None):
             + parse_ipa(read_file(REPO / 'pronunciation' / 'ipa.txt')))
 
 
-def estimate_seconds(paragraphs, speed):
-    words = sum(len(p.split()) for p in paragraphs)
-    return words / (WORDS_PER_SECOND * speed)
+# --- Length -------------------------------------------------------------------------------------
+
+PAUSE_SECONDS = 0.35  # after each paragraph
+# Syllables per second at speed 1.0, fitted on renders of four texts with the starter personas
+# (prose, numbers and abbreviations); the estimate came within 9% of every one.
+SYLLABLES_PER_SECOND = {'af_heart': 4.55, 'am_onyx': 4.1, 'am_michael': 3.8, 'bm_george': 4.0}
+DEFAULT_SYLLABLES_PER_SECOND = 4.0
+VOWEL = re.compile(r'[aeiouæɑɐɒɔəɘɚɛɜɝɞɪʊʌᵻɨʉyøœɤɯ]+[ːˑ]?[ɪʊə]?')
+
+
+def syllables(phonemes):
+    """One per vowel nucleus (a diphthong such as eɪ or aʊ counts once)."""
+    return len(VOWEL.findall(phonemes))
+
+
+def estimate_seconds(phonemes, voice, speed):
+    """The length of the MP3, from the phonemes the voice will say: numbers and spelled-out letters
+    count as what is said, not as one written word."""
+    rate = SYLLABLES_PER_SECOND.get(voice, DEFAULT_SYLLABLES_PER_SECOND) * speed
+    return sum(syllables(p) for p in phonemes) / rate + PAUSE_SECONDS * len(phonemes)

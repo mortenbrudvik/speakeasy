@@ -62,6 +62,22 @@ class SpokenForms(unittest.TestCase):
             st.parse_spoken('no arrow here')
 
 
+class Length(unittest.TestCase):
+    def test_syllables(self):
+        # "Hi Sam, Claude here." / "the new release went out": diphthongs count once
+        self.assertEqual(st.syllables('hˈaɪ sˈæm, klˈɔːd hˈɪɹ.'), 4)
+        self.assertEqual(st.syllables('ðə nˈuː ɹɪlˈiːs wɛnt ˈaʊt'), 6)
+
+    def test_estimate(self):
+        # Two paragraphs of 45.5 syllables' worth at af_heart's rate: 10 s of speech plus two pauses
+        rate = st.SYLLABLES_PER_SECOND['af_heart']
+        two = ['ə ' * 20, 'ə ' * int(rate * 10 - 20)]
+        self.assertAlmostEqual(st.estimate_seconds(two, 'af_heart', 1.0), 10.7, delta=0.25)
+        # Faster speed, shorter; an unknown voice uses the default rate (4 syllables a second)
+        self.assertLess(st.estimate_seconds(two, 'af_heart', 1.5), 7.5)
+        self.assertAlmostEqual(st.estimate_seconds(['ə ' * 40], 'xx_new', 1.0), 10.35, places=2)
+
+
 class Personas(unittest.TestCase):
     def test_starter_set(self):
         personas = {f.stem: st.parse_persona(f.read_text(encoding='utf-8'), f.stem)
