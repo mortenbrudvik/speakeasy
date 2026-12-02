@@ -84,6 +84,12 @@ labels follow its language, so find controls by role and position, not only by E
    here). Use `type_text` with the unicode method.
 4. Attach the MP3: the paperclip button in the compose box, then the menu item to upload from this
    device, then fill the Open dialog with `file_dialog`.
+   - Click the paperclip with the mouse, at its click point. Pressing it through accessibility
+     (an element action) does nothing: the menu does not open.
+   - The Open dialog belongs to Teams' embedded browser (process `msedgewebview2`), not to
+     `ms-teams`, so waiting for an `ms-teams` dialog times out. Find it among the windows the
+     Teams window owns (`get_owned_windows`), and pass its handle to `file_dialog`.
+   - Wait until the attachment shows as uploaded (its name, with 100%) before going on.
 5. Capture the window and check the draft: right chat, text, the MP3 attached. Then press Send and
    capture again to confirm it was sent.
 
