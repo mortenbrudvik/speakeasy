@@ -1,0 +1,11 @@
+{
+  "name": "speakeasy",
+  "version": "0.1.0",
+  "description": "Voice messages from Claude: write the script, speak it with a local Kokoro voice (plain or gangster), listen first, then send it in Microsoft Teams.",
+  "author": { "name": "Morten Brudvik" },
+  "homepage": "https://github.com/mortenbrudvik/speakeasy",
+  "repository": "https://github.com/mortenbrudvik/speakeasy",
+  "license": "MIT",
+  "keywords": ["voice", "tts", "kokoro", "teams", "voice-message", "windows"],
+  "skills": "./skills/"
+}
